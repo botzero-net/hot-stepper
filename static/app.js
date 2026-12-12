@@ -106,6 +106,7 @@ function settleReel() {
   const p = PRESETS[i];
   if (p && $("caption").value !== p.caption) {
     $("caption").value = p.caption;
+    saveCreateForm();
     toast(`${p.name} on the slip`);
   }
 }
@@ -229,6 +230,7 @@ $("btn-trash").addEventListener("click", () => {
   updateAttachedFile();
   $("cover-keep").value = 1;
   $("keep-label").textContent = "100%";
+  try { localStorage.removeItem("hotstepper-create"); } catch { /* ignore */ }
   toast("Request slip cleared — fresh sheet.");
 });
 
@@ -268,6 +270,7 @@ async function armCoverFile(file) {
       });
       if (resp.lyrics && resp.lyrics.trim() && !($("lyrics").value || "").trim()) {
         $("lyrics").value = resp.lyrics.trim();
+        saveCreateForm();
         toast("Lyrics transcribed into the box — edit them before dropping the needle!");
       }
     } catch { /* transcription is best-effort */ }
@@ -733,3 +736,54 @@ $("cp-toggle").addEventListener("click", () => {
 player.addEventListener("play", syncCreatePlayer);
 player.addEventListener("pause", syncCreatePlayer);
 player.addEventListener("ended", syncCreatePlayer);
+
+/* ================= create-form persistence =================
+ * every create field is mirrored to localStorage on change and restored on
+ * load — transcribed lyrics (and everything else) survive reloads, crashes
+ * and tunnel reconnects. the trash button is the only thing that clears them. */
+const PERSIST_KEY = "hotstepper-create";
+const PERSIST_TEXT = ["caption", "lyrics", "duration", "seed", "bpm", "keyscale", "timesignature", "batch", "temperature", "top_k", "top_p", "steps", "cfg_scale"];
+const PERSIST_CHECK = ["opt-instrumental", "opt-abc"];
+
+function saveCreateForm() {
+  const state = {};
+  for (const id of PERSIST_TEXT) {
+    const el = $(id);
+    if (el) state[id] = el.value;
+  }
+  for (const id of PERSIST_CHECK) {
+    const el = $(id);
+    if (el) state[id] = el.checked;
+  }
+  state["cover-keep"] = $("cover-keep").value;
+  try { localStorage.setItem(PERSIST_KEY, JSON.stringify(state)); } catch { /* quota/private mode */ }
+}
+
+function restoreCreateForm() {
+  let state;
+  try { state = JSON.parse(localStorage.getItem(PERSIST_KEY) || "null"); } catch { state = null; }
+  if (!state) return;
+  for (const id of PERSIST_TEXT) {
+    const el = $(id);
+    if (el && state[id] !== undefined) el.value = state[id];
+  }
+  for (const id of PERSIST_CHECK) {
+    const el = $(id);
+    if (el && state[id] !== undefined) el.checked = !!state[id];
+  }
+  if (state["cover-keep"] !== undefined) {
+    $("cover-keep").value = state["cover-keep"];
+    $("keep-label").textContent = `${Math.round(state["cover-keep"] * 100)}%`;
+  }
+}
+
+function wireCreatePersistence() {
+  restoreCreateForm();
+  for (const id of [...PERSIST_TEXT, ...PERSIST_CHECK, "cover-keep"]) {
+    const el = $(id);
+    if (!el) continue;
+    el.addEventListener("input", saveCreateForm);
+    el.addEventListener("change", saveCreateForm);
+  }
+}
+wireCreatePersistence();
