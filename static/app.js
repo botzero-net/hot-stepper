@@ -462,11 +462,62 @@ player.addEventListener("playing", () => needleLoading(false));
 player.addEventListener("canplay", () => needleLoading(false));
 player.addEventListener("error", () => needleLoading(false));
 
-document.querySelector(".progress").addEventListener("click", (e) => {
-  if (!player.duration) return;
-  const rect = e.currentTarget.getBoundingClientRect();
-  player.currentTime = ((e.clientX - rect.left) / rect.width) * player.duration;
-});
+/* drag-scrubbing: grab the dot (or anywhere on the bar) and slide —
+ * playback follows live, with a time bubble while scrubbing */
+(() => {
+  const bar = $("np-bar");
+  const dot = $("np-dot");
+  const bubble = $("np-bubble");
+  let scrubbing = false;
+
+  function fracAt(e) {
+    const rect = bar.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  }
+
+  function renderScrub(frac) {
+    const pct = frac * 100;
+    $("np-progress").style.width = `${pct}%`;
+    dot.style.left = `${pct}%`;
+    bubble.style.left = `${pct}%`;
+    bubble.textContent = fmtTime(frac * (player.duration || 0));
+  }
+
+  bar.addEventListener("pointerdown", (e) => {
+    if (!player.duration) return;
+    scrubbing = true;
+    bar.setPointerCapture(e.pointerId);
+    bubble.classList.add("show");
+    renderScrub(fracAt(e));
+    player.currentTime = fracAt(e) * player.duration;
+  });
+
+  bar.addEventListener("pointermove", (e) => {
+    if (!scrubbing) return;
+    const frac = fracAt(e);
+    renderScrub(frac);
+    // live scrub: seek continuously so you hear where you are
+    player.currentTime = frac * player.duration;
+  });
+
+  bar.addEventListener("pointerup", (e) => {
+    if (!scrubbing) return;
+    scrubbing = false;
+    bubble.classList.remove("show");
+    player.currentTime = fracAt(e) * player.duration;
+  });
+
+  bar.addEventListener("pointercancel", () => {
+    scrubbing = false;
+    bubble.classList.remove("show");
+  });
+
+  // keep the dot in sync during normal playback
+  player.addEventListener("timeupdate", () => {
+    if (scrubbing || !player.duration) return;
+    dot.style.left = `${(player.currentTime / player.duration) * 100}%`;
+  });
+})();
 
 $("np-playpause").addEventListener("click", () => {
   if (!player.src) return;

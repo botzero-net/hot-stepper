@@ -498,3 +498,41 @@ input[type=file] { color: #b898a8; font-size: .85rem; width: 100%; }
 .strip-notch.starred { color: #d88f00; text-shadow: 0 0 8px rgba(216,143,0,.6); }
 
 .attached-file { margin-top: 6px; color: var(--neon-cyan); min-height: 1em; }
+
+/* ---------- progress scrubber ---------- */
+.progress { position: relative; }
+.progress-dot {
+  position: absolute;
+  top: 50%;
+  left: 0%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff0d8, var(--neon-amber) 60%, #a86a00);
+  box-shadow: 0 0 10px rgba(255,176,46,.8), 0 0 4px rgba(0,0,0,.6);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: box-shadow .15s;
+}
+.progress:active .progress-dot { box-shadow: 0 0 18px rgba(255,176,46,1), 0 0 6px rgba(0,0,0,.6); }
+.progress-bubble {
+  position: absolute;
+  bottom: 18px;
+  left: 0%;
+  transform: translateX(-50%);
+  background: #17100c;
+  border: 1px solid var(--neon-amber);
+  color: var(--neon-amber);
+  font-family: monospace;
+  font-size: .78rem;
+  padding: 2px 8px;
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .15s;
+  white-space: nowrap;
+}
+.progress-bubble.show { opacity: 1; }
+/* bigger touch target for the bar */
+.progress { cursor: grab; touch-action: none; }
+.progress:active { cursor: grabbing; }
