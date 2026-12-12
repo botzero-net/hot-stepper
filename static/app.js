@@ -206,8 +206,8 @@ $("btn-generate").addEventListener("click", async () => {
       const id = uploaded.id || (uploaded.song && uploaded.song.id);
       if (!id) throw new Error("upload response missing id");
       await generateCover(id);
-      $("upload-file").value = "";
-      updateAttachedFile();
+      // the file stays armed on purpose: cutting several cover variants of the
+      // same source should not mean re-picking it every time
     } else {
       await startGeneration(gatherOptions());
     }
@@ -216,6 +216,24 @@ $("btn-generate").addEventListener("click", async () => {
   } finally {
     btn.disabled = false;
   }
+});
+
+/* trash: reset every Create field after confirmation */
+$("btn-trash").addEventListener("click", () => {
+  if (!confirm("Are you sure you want to clear all fields?")) return;
+  $("caption").value = "";
+  $("lyrics").value = "";
+  $("opt-instrumental").checked = false;
+  for (const id of ["duration", "seed", "bpm", "keyscale", "timesignature", "batch", "temperature", "top_k", "top_p", "steps", "cfg_scale"]) {
+    const el = $(id);
+    if (el) el.value = id === "batch" ? "1" : "";
+  }
+  $("opt-abc").checked = false;
+  $("upload-file").value = "";
+  updateAttachedFile();
+  $("cover-keep").value = 1;
+  $("keep-label").textContent = "100%";
+  toast("Request slip cleared — fresh sheet.");
 });
 
 /* show the attached file name so it's clear a cover is armed */
@@ -397,6 +415,7 @@ async function playSong(id) {
     currentSong = { id, ...detail };
     renderNowPlaying(detail);
     renderRack();
+    syncCreatePlayer();
     if (playPromise) playPromise.catch(() => toast("Press \u25b6 to start playback", true));
   } catch (e) {
     toast(e.message, true);
@@ -655,3 +674,23 @@ $("star-filter").addEventListener("change", renderRack);
 // refresh the rack whenever the now-playing tab opens and when songs finish
 document.querySelector('[data-tab="nowplaying"]').addEventListener("click", loadRack);
 loadRack();
+
+/* ================= create-tab mini player ================= */
+function syncCreatePlayer() {
+  const strip = $("create-playing");
+  if (!currentSong || !player.src) {
+    strip.classList.add("hidden");
+    return;
+  }
+  strip.classList.remove("hidden");
+  $("cp-title").textContent = $("np-title").textContent || "untitled";
+  $("cp-toggle").textContent = player.paused ? "▶" : "⏸";
+  strip.classList.toggle("paused", player.paused);
+}
+$("cp-toggle").addEventListener("click", () => {
+  if (player.paused) player.play();
+  else player.pause();
+});
+player.addEventListener("play", syncCreatePlayer);
+player.addEventListener("pause", syncCreatePlayer);
+player.addEventListener("ended", syncCreatePlayer);
