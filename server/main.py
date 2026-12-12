@@ -192,6 +192,28 @@ async def transcribe_lyrics(audio_bytes: bytes) -> str:
     return await loop.run_in_executor(None, _transcribe_lyrics_sync, audio_bytes)
 
 
+async def name_cover(payload: dict, gen: httpx.Response) -> None:
+    """Title a cover "(first couple words of the style) Cover", numbered per batch.
+
+    Naming after the source filename produced junk like "I" when the file was
+    exported with a useless name — the style is what actually distinguishes
+    one cover of the same song from another.
+    """
+    try:
+        words = re.sub(r"[^\w\s'-]", "", (payload.get("caption") or "").strip()).split()
+        base = " ".join(words[:2]).title() if words else "Untitled"
+        title = f"{base} Cover"
+        body = gen.json()
+        ids = body.get("batch") or [body.get("id")]
+        for n, sid in enumerate(i for i in ids if i):
+            await client.post(
+                f"/api/sessions/{sid}/song",
+                json={"title": title if n == 0 else f"{title} {n + 1}"},
+            )
+    except Exception as exc:
+        print(f"[jukebox] cover naming skipped: {exc}")
+
+
 @app.post("/jukebox/transcribe")
 async def transcribe_source(request: Request) -> JSONResponse:
     """Transcribe the vocals of a library/upload song to plain lyrics lines."""
@@ -232,18 +254,8 @@ async def make_cover(request: Request) -> JSONResponse:
             gen = await client.post("/api/sessions", json=payload)
         except httpx.ConnectError:
             return JSONResponse({"error": "acemusic service not running"}, status_code=503)
-        if gen.status_code == 200 and source_name:
-            try:
-                body = gen.json()
-                ids = body.get("batch") or [body.get("id")]
-                title = f"{source_name} Cover"
-                for n, sid in enumerate(i for i in ids if i):
-                    await client.post(
-                        f"/api/sessions/{sid}/song",
-                        json={"title": title if n == 0 else f"{title} {n + 1}"},
-                    )
-            except Exception as exc:
-                print(f"[jukebox] cover naming skipped: {exc}")
+        if gen.status_code == 200:
+            await name_cover(payload, gen)
         return JSONResponse(gen.json(), status_code=gen.status_code)
     try:
         score_resp = await client.post(f"/api/sessions/{source_id}/score")
@@ -274,19 +286,9 @@ async def make_cover(request: Request) -> JSONResponse:
         gen = await client.post("/api/sessions", json=payload)
     except httpx.ConnectError:
         return JSONResponse({"error": "acemusic service not running"}, status_code=503)
-    # name the cover after its source: "(original name) Cover"
-    if gen.status_code == 200 and source_name:
-        try:
-            body = gen.json()
-            ids = body.get("batch") or [body.get("id")]
-            title = f"{source_name} Cover"
-            for n, sid in enumerate(i for i in ids if i):
-                await client.post(
-                    f"/api/sessions/{sid}/song",
-                    json={"title": title if n == 0 else f"{title} {n + 1}"},
-                )
-        except Exception as exc:
-            print(f"[jukebox] cover naming skipped: {exc}")
+    # name the cover after its style: "(first couple words of style) Cover"
+    if gen.status_code == 200:
+        await name_cover(payload, gen)
     return JSONResponse(gen.json(), status_code=gen.status_code)
 
 
