@@ -13,6 +13,21 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Request, Response
+
+
+def _load_dotenv() -> None:
+    """Tiny dotenv loader - no dependency. KEY=VALUE lines, no expansion."""
+    env_file = Path(__file__).parent.parent / ".env"
+    if not env_file.is_file():
+        return
+    for line in env_file.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, _, value = line.partition("=")
+            os.environ.setdefault(key.strip(), value.strip().strip(chr(34)).strip(chr(39)))
+
+
+_load_dotenv()
 from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -185,10 +200,69 @@ def _transcribe_lyrics_sync(audio_bytes: bytes) -> str:
     return "\n".join(lines)
 
 
-async def transcribe_lyrics(audio_bytes: bytes) -> str:
+LYRICS_PROMPT = (
+    "Transcribe the sung lyrics of this song, verbatim, one line per phrase. "
+    "Output ONLY the lyrics lines - no commentary, no timestamps, no translation. "
+    "If a section is purely instrumental, write nothing for it. "
+    "If the whole song is instrumental or the vocals are unintelligible, output exactly: [Instrumental]"
+)
+
+
+async def transcribe_lyrics_openrouter(audio_bytes: bytes, engine_log: list) -> str:
+    """Transcribe sung lyrics with an audio-capable LLM through OpenRouter.
+
+    Far more accurate on vocals-over-music than whisper-small: it understands
+    song structure and ignores instrumentation instead of hallucinating through it.
+    Costs a fraction of a cent per song on gemini flash-class models.
+    """
+    import base64
+
+    key = os.environ.get("OPENROUTER_API_KEY", "").strip()
+    if not key:
+        return ""
+    model = os.environ.get("OPENROUTER_MODEL", "google/gemini-2.5-flash")
+    fmt = "wav" if audio_bytes[:4] == b"RIFF" else "mp3"
+    try:
+        async with httpx.AsyncClient(timeout=120) as orclient:
+            resp = await orclient.post(
+                "https://openrouter.ai/api/v1/chat/completions",
+                headers={"Authorization": f"Bearer {key}"},
+                json={
+                    "model": model,
+                    "messages": [{
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": LYRICS_PROMPT},
+                            {"type": "input_audio", "input_audio": {
+                                "data": base64.b64encode(audio_bytes).decode(), "format": fmt}},
+                        ],
+                    }],
+                },
+            )
+        if resp.status_code != 200:
+            print(f"[jukebox] openrouter {resp.status_code}: {resp.text[:200]}")
+            return ""
+        text = (resp.json()["choices"][0]["message"]["content"] or "").strip()
+        if text and text != "[Instrumental]":
+            engine_log.append(f"openrouter:{model}")
+            return text
+        return ""
+    except Exception as exc:
+        print(f"[jukebox] openrouter transcription failed ({exc}), falling back to whisper")
+        return ""
+
+
+async def transcribe_lyrics(audio_bytes: bytes, engine_log: list | None = None) -> str:
     import asyncio
+    engine_log = engine_log if engine_log is not None else []
+    text = await transcribe_lyrics_openrouter(audio_bytes, engine_log)
+    if text:
+        return text
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(None, _transcribe_lyrics_sync, audio_bytes)
+    result = await loop.run_in_executor(None, _transcribe_lyrics_sync, audio_bytes)
+    if result.strip():
+        engine_log.append("whisper:small")
+    return result
 
 
 async def name_cover(payload: dict, gen: httpx.Response) -> None:
@@ -226,12 +300,13 @@ async def transcribe_source(request: Request) -> JSONResponse:
             audio_resp = await client.get(f"/api/sessions/{source_id}/mp3")
         if audio_resp.status_code != 200 or len(audio_resp.content) < 1000:
             return JSONResponse({"error": "could not fetch source audio"}, status_code=502)
-        lyrics = await transcribe_lyrics(audio_resp.content)
+        engine_log: list = []
+        lyrics = await transcribe_lyrics(audio_resp.content, engine_log)
     except httpx.ConnectError:
         return JSONResponse({"error": "acemusic service not running"}, status_code=503)
     except Exception as exc:
         return JSONResponse({"error": f"transcription failed: {exc}"}, status_code=500)
-    return JSONResponse({"lyrics": lyrics})
+    return JSONResponse({"lyrics": lyrics, "engine": engine_log[0] if engine_log else "none"})
 
 
 @app.post("/jukebox/cover")
