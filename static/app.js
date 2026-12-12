@@ -197,7 +197,7 @@ $("btn-generate").addEventListener("click", async () => {
     const file = $("upload-file").files[0];
     if (file) {
       // cover mode: upload, transcribe, generate — all behind the one button
-      toast("Uploading & transcribing — then the cover spins up…");
+      toast("Uploading & transcribing — score (and lyrics, if the box is empty) — then the cover spins up…");
       const uploaded = await api("/api/library/upload", {
         method: "POST",
         headers: { "X-Filename": encodeURIComponent(file.name), "Content-Type": file.type || "application/octet-stream" },

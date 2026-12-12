@@ -94,6 +94,73 @@ def thin_score(abc: str, keep: float, seed: int = 0) -> str:
     return CHORD_RE.sub(maybe_drop, abc)
 
 
+# ---------- lyrics transcription (whisper) ----------
+
+_whisper_model = None
+
+
+def _preload_cuda_libs() -> None:
+    """Load the nvidia pip-package CUDA libs into the process so ctranslate2
+    can resolve libcublas/libcudnn without requiring LD_LIBRARY_PATH."""
+    import ctypes
+    import glob
+    import sysconfig
+
+    sp = sysconfig.get_paths()["purelib"]
+    for pattern in (
+        f"{sp}/nvidia/cublas/lib/libcublas.so.12*",
+        f"{sp}/nvidia/cublas/lib/libcublasLt.so.12*",
+        f"{sp}/nvidia/cudnn/lib/libcudnn.so.9*",
+    ):
+        for lib in sorted(glob.glob(pattern)):
+            try:
+                ctypes.CDLL(lib, mode=ctypes.RTLD_GLOBAL)
+            except OSError:
+                pass
+
+
+def _transcribe_lyrics_sync(audio_bytes: bytes) -> str:
+    """Transcribe sung vocals to plain lyrics lines with faster-whisper.
+
+    Lazy-loads the small model once; CUDA when available, CPU otherwise.
+    VAD is off: it treats sustained vocals over music as non-speech and
+    returns nothing. condition_on_previous_text off reduces hallucination loops.
+    """
+    global _whisper_model
+    import io
+    _preload_cuda_libs()
+    from faster_whisper import WhisperModel
+
+    if _whisper_model is None:
+        try:
+            import torch
+            on_cuda = torch.cuda.is_available()
+        except ImportError:
+            on_cuda = False
+        device = "cuda" if on_cuda else "cpu"
+        compute = "int8_float16" if on_cuda else "int8"
+        _whisper_model = WhisperModel("small", device=device, compute_type=compute)
+
+    segments, _info = _whisper_model.transcribe(
+        io.BytesIO(audio_bytes),
+        vad_filter=False,
+        condition_on_previous_text=False,
+        no_speech_threshold=0.6,
+    )
+    lines = []
+    for seg in segments:
+        text = seg.text.strip()
+        if text:
+            lines.append(text)
+    return "\n".join(lines)
+
+
+async def transcribe_lyrics(audio_bytes: bytes) -> str:
+    import asyncio
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, _transcribe_lyrics_sync, audio_bytes)
+
+
 @app.post("/jukebox/cover")
 async def make_cover(request: Request) -> JSONResponse:
     """Chain: fetch a song's score, then start a new song that follows it.
@@ -123,6 +190,21 @@ async def make_cover(request: Request) -> JSONResponse:
     if not abc:
         return JSONResponse({"error": "source song has no score"}, status_code=400)
     payload["score"] = thin_score(abc, keep, seed=int(payload.get("seed") or 0))
+
+    # lyrics helper: if the request slip has no lyrics, transcribe the
+    # original vocals so the cover keeps the words
+    if not (payload.get("lyrics") or "").strip():
+        try:
+            audio_resp = await client.get(f"/api/sessions/{source_id}/wav")
+            if audio_resp.status_code != 200:
+                audio_resp = await client.get(f"/api/sessions/{source_id}/mp3")
+            if audio_resp.status_code == 200 and len(audio_resp.content) > 1000:
+                lyrics = await transcribe_lyrics(audio_resp.content)
+                if lyrics.strip():
+                    payload["lyrics"] = lyrics
+        except Exception as exc:
+            print(f"[jukebox] lyrics transcription skipped: {exc}")
+
     try:
         gen = await client.post("/api/sessions", json=payload)
     except httpx.ConnectError:
