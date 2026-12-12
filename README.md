@@ -86,3 +86,19 @@ See [COVER.md](https://github.com/ACE-Music/ACE-Music-V1-Flash/blob/main/docs/CO
 ## License
 
 MIT for Hot Stepper itself. ACE Music V1 Flash and SheetSage2 have their own licenses (SheetSage2 weights are non-commercial) — check their repos before sharing generated audio commercially.
+
+## Covers need SheetSage2 (one-time setup)
+
+Covers of arbitrary uploaded audio are transcribed by [SheetSage2](https://huggingface.co/m-a-p/SheetSage2)
+(weights are CC BY-NC 4.0, non-commercial). Install once, from the project folder:
+
+```bash
+uv venv sheetsage2/.venv --python 3.11
+uv pip install --python sheetsage2/.venv/bin/python torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cu126
+# download both models (anonymous access works)
+sheetsage2/.venv/bin/python -c "from huggingface_hub import snapshot_download; snapshot_download('m-a-p/SheetSage2', local_dir='sheetsage2/SheetSage2'); snapshot_download('m-a-p/MERT-v2-FullSong', local_dir='sheetsage2/MERT-v2-FullSong')"
+uv pip install --python sheetsage2/.venv/bin/python -r sheetsage2/SheetSage2/requirements.txt
+acemusic sheetsage2 "$(pwd)/sheetsage2"
+```
+
+Requires FFmpeg and an NVIDIA GPU (CUDA). ~3 GB of model downloads.
