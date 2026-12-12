@@ -194,13 +194,38 @@ $("btn-generate").addEventListener("click", async () => {
   const btn = $("btn-generate");
   try {
     btn.disabled = true;
-    await startGeneration(gatherOptions());
+    const file = $("upload-file").files[0];
+    if (file) {
+      // cover mode: upload, transcribe, generate — all behind the one button
+      toast("Uploading & transcribing — then the cover spins up…");
+      const uploaded = await api("/api/library/upload", {
+        method: "POST",
+        headers: { "X-Filename": encodeURIComponent(file.name), "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      const id = uploaded.id || (uploaded.song && uploaded.song.id);
+      if (!id) throw new Error("upload response missing id");
+      await generateCover(id);
+      $("upload-file").value = "";
+      updateAttachedFile();
+    } else {
+      await startGeneration(gatherOptions());
+    }
   } catch (e) {
     toast(e.message, true);
   } finally {
     btn.disabled = false;
   }
 });
+
+/* show the attached file name so it's clear a cover is armed */
+function updateAttachedFile() {
+  const file = $("upload-file").files[0];
+  $("attached-file").textContent = file
+    ? `🎷 armed: ${file.name} — DROP THE NEEDLE cuts a cover`
+    : "";
+}
+$("upload-file").addEventListener("change", updateAttachedFile);
 
 /* ================= job tracking ================= */
 const jobs = new Map();
@@ -307,25 +332,6 @@ async function generateCover(sourceId) {
   ids.forEach((id) => trackJob(id));
   toast("Cover pressing started — transcribing & re-cutting!");
 }
-
-$("btn-upload-cover").addEventListener("click", async () => {
-  const file = $("upload-file").files[0];
-  if (!file) return toast("Choose an audio file first", true);
-  try {
-    toast("Uploading to the stacks…");
-    const uploaded = await api("/api/library/upload", {
-      method: "POST",
-      headers: { "X-Filename": encodeURIComponent(file.name), "Content-Type": file.type || "application/octet-stream" },
-      body: file,
-    });
-    const id = uploaded.id || (uploaded.song && uploaded.song.id);
-    if (!id) throw new Error("upload response missing id");
-    toast("Uploaded! Transcribing score & cutting cover — this can take a minute…");
-    await generateCover(id);
-  } catch (e) {
-    toast(e.message, true);
-  }
-});
 
 /* ================= library ================= */
 async function loadLibrary(offset = 0, append = false) {

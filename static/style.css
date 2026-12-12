@@ -495,3 +495,5 @@ input[type=file] { color: #b898a8; font-size: .85rem; width: 100%; }
 }
 .strip-notch:hover { color: #d88f00; transform: scale(1.2); }
 .strip-notch.starred { color: #d88f00; text-shadow: 0 0 8px rgba(216,143,0,.6); }
+
+.attached-file { margin-top: 6px; color: var(--neon-cyan); min-height: 1em; }

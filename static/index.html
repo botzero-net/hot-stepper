@@ -96,15 +96,15 @@
 
       <div class="panel side-controls">
         <div class="chrome-panel">
-          <h2>Cover a Song</h2>
-          <p class="hint">Upload any song — the machine transcribes its score and re-cuts it in the style you describe above.</p>
+          <h2>Cover a Song <small class="hint">— optional</small></h2>
+          <p class="hint">Attach any audio file and DROP THE NEEDLE re-cuts it in the style you describe instead of writing from scratch.</p>
           <input type="file" id="upload-file" accept="audio/*">
+          <div id="attached-file" class="hint attached-file"></div>
           <label class="field slider-field">
             <span>Keep original: <b id="keep-label">100%</b> <small>melody &amp; chords</small></span>
             <input id="cover-keep" type="range" min="0" max="1" step="0.05" value="1">
             <div class="slider-ends"><small>free remix</small><small>exact cover</small></div>
           </label>
-          <button id="btn-upload-cover" class="big-btn cover-btn">🎷 PRESS A COVER</button>
           <div id="sheetstatus" class="hint"></div>
         </div>
 
