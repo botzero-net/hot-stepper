@@ -82,6 +82,11 @@
             <label class="field"><span>Top-p</span><input id="top_p" type="number" step="0.05" min="0" max="1" placeholder="default"></label>
             <label class="field"><span>Batch size</span><input id="batch" type="number" min="1" max="8" value="1"></label>
           </div>
+          <div class="row wrap">
+            <label class="field"><span>Fidelity (steps)</span><input id="steps" type="number" min="4" max="64" placeholder="15" title="DiT diffusion steps — higher = richer, less tinny instruments, slower"></label>
+            <label class="field"><span>Guidance (cfg)</span><input id="cfg_scale" type="number" step="0.1" min="0" max="20" placeholder="default"></label>
+          </div>
+          <p class="hint">Thin or tinny instruments? Raise fidelity steps — 24–32 renders noticeably richer audio than the default 15, at proportionally slower speed.</p>
         </details>
 
         <div class="big-buttons">
@@ -140,6 +145,7 @@
           <div class="vinyl"><div class="label-ring" id="vinyl-label">♪</div></div>
         </div>
         <div class="tonearm" id="tonearm"></div>
+        <div class="needle-status" id="needle-status"></div>
       </div>
       <div class="np-info">
         <h2 id="np-title">Nothing on the platter</h2>
@@ -156,12 +162,19 @@
         <details id="np-lyrics-box"><summary>Lyrics</summary><pre id="np-lyrics"></pre></details>
       </div>
     </div>
+    <div class="chrome-panel rack-panel">
+      <div class="rack-head">
+        <h2>Title Rack</h2>
+        <label class="star-filter"><input type="checkbox" id="star-filter"> ★ starred only</label>
+      </div>
+      <div id="title-rack" class="title-rack"></div>
+    </div>
     <audio id="player" preload="none"></audio>
   </section>
 </main>
 
 <footer class="footer">
-  <span>Hot Stepper · open source Suno clone · <a href="https://github.com/botzero-net/hot-stepper">github</a></span>
+  <span>Hot Stepper · open source, local-first AI music · <a href="https://github.com/botzero-net/hot-stepper">github</a></span>
 </footer>
 
 <div id="toast" class="toast"></div>

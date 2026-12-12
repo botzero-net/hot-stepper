@@ -211,6 +211,8 @@ function gatherOptions() {
   if (num("top_k") !== null) sampling.top_k = num("top_k");
   if (num("top_p") !== null) sampling.top_p = num("top_p");
   if (Object.keys(sampling).length) opts.sampling = { music: sampling };
+  if (num("steps")) opts.steps = num("steps");
+  if (num("cfg_scale") !== null) opts.cfg_scale = num("cfg_scale");
   return opts;
 }
 
@@ -424,6 +426,7 @@ async function playSong(id) {
     const detail = await api(`/api/sessions/${id}`);
     currentSong = { id, ...detail };
     renderNowPlaying(detail);
+    renderRack();
     if (playPromise) playPromise.catch(() => toast("Press \u25b6 to start playback", true));
   } catch (e) {
     toast(e.message, true);
@@ -466,6 +469,31 @@ player.addEventListener("pause", () => {
 });
 player.addEventListener("ended", () => document.querySelector(".turntable").classList.remove("playing"));
 
+/* needle-drop loading animation: arm swings while the record is fetched */
+const NEEDLE_MSGS = [
+  "warming the tubes…",
+  "the arm is swinging over…",
+  "needle finding the groove…",
+  "platter spinning up…",
+  "pressing fresh vinyl…",
+];
+function needleLoading(on) {
+  const tt = document.querySelector(".turntable");
+  tt.classList.toggle("loading", on);
+  const msgEl = $("needle-status");
+  if (on) {
+    msgEl.textContent = NEEDLE_MSGS[Math.floor(Math.random() * NEEDLE_MSGS.length)];
+    msgEl.classList.add("show");
+  } else {
+    msgEl.classList.remove("show");
+  }
+}
+player.addEventListener("waiting", () => needleLoading(true));
+player.addEventListener("loadstart", () => needleLoading(true));
+player.addEventListener("playing", () => needleLoading(false));
+player.addEventListener("canplay", () => needleLoading(false));
+player.addEventListener("error", () => needleLoading(false));
+
 document.querySelector(".progress").addEventListener("click", (e) => {
   if (!player.duration) return;
   const rect = e.currentTarget.getBoundingClientRect();
@@ -486,6 +514,9 @@ $("np-like").addEventListener("click", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ rating: liked ? 1 : 0 }),
     });
+    const entry = rackSongs.find((x) => x.id === currentSong.id);
+    if (entry) entry.rating = liked ? 1 : 0;
+    renderRack();
   } catch (e) { toast(e.message, true); }
 });
 
@@ -540,3 +571,61 @@ $("np-cover").addEventListener("click", async () => {
 $("cover-keep").addEventListener("input", () => {
   $("keep-label").textContent = `${Math.round(Number($("cover-keep").value) * 100)}%`;
 });
+
+/* ================= title rack ================= */
+let rackSongs = [];
+const RACK_COLS = "ABCDEFGHJKLMNP"; // jukebox strips skip I and O
+
+async function loadRack() {
+  try {
+    const data = await api("/api/sessions?sort=newest&offset=0");
+    rackSongs = (data.sessions || []).filter((s) => s.status === "complete" || s.status === "stopped");
+    renderRack();
+  } catch { /* service down */ }
+}
+
+function renderRack() {
+  const rack = $("title-rack");
+  const starredOnly = $("star-filter").checked;
+  rack.innerHTML = "";
+  const visible = rackSongs.filter((s) => !starredOnly || s.rating === 1);
+  if (!visible.length) {
+    rack.innerHTML = `<p class="hint" style="padding:12px">${starredOnly ? "No starred records yet — tap the notch on a strip." : "No records pressed yet."}</p>`;
+    return;
+  }
+  visible.forEach((s, i) => {
+    const strip = document.createElement("div");
+    strip.className = "title-strip" + (currentSong && currentSong.id === s.id ? " current" : "");
+    const col = RACK_COLS[Math.floor(i / 9) % RACK_COLS.length];
+    const row = (i % 9) + 1;
+    strip.innerHTML = `
+      <span class="strip-code">${col}${row}</span>
+      <span class="strip-text">
+        <span class="strip-title">${escapeHtml(s.title || "untitled")}</span>
+        <span class="strip-caption">${escapeHtml(s.caption || "")}</span>
+      </span>
+      <span class="strip-time">${fmtTime(s.seconds || 0)}</span>
+      <button class="strip-notch${s.rating === 1 ? " starred" : ""}" title="star this record">★</button>`;
+    strip.querySelector(".strip-notch").addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const starred = !e.currentTarget.classList.contains("starred");
+      try {
+        await api(`/api/sessions/${s.id}/song`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rating: starred ? 1 : 0 }),
+        });
+        s.rating = starred ? 1 : 0;
+        renderRack();
+      } catch (err) { toast(err.message, true); }
+    });
+    strip.addEventListener("click", () => playSong(s.id));
+    rack.appendChild(strip);
+  });
+}
+
+$("star-filter").addEventListener("change", renderRack);
+
+// refresh the rack whenever the now-playing tab opens and when songs finish
+document.querySelector('[data-tab="nowplaying"]').addEventListener("click", loadRack);
+loadRack();

@@ -1,6 +1,6 @@
 # 🎵 Hot Stepper
 
-A classic jukebox-themed, local-first **Suno clone** powered by [ACE Music V1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) — full songs with vocals, generated on your own machine, streamed faster than they play.
+A classic jukebox-themed, local-first **AI song studio** powered by [ACE Music V1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash) — full songs with vocals, generated on your own machine, streamed faster than they play.
 
 ```
  ┌─────────────────────────────┐
@@ -12,7 +12,7 @@ A classic jukebox-themed, local-first **Suno clone** powered by [ACE Music V1 Fl
 ## Features
 
 - **Song creation** — describe style, instruments, mood, voice & tempo; write your own lyrics with `[Verse]`/`[Chorus]` tags or go instrumental
-- **Studio controls** — duration, seed, BPM, key, time signature, batch generation, temperature/top-k/top-p sampling
+- **Studio controls** — duration, seed, BPM, key, time signature, batch generation, temperature/top-k/top-p sampling, plus **fidelity steps** (DiT diffusion steps — raise from the default 15 to 24–32 for richer, less thin-sounding instruments) and guidance
 - **Covers** — upload any song and re-cut it in a completely new style: the machine transcribes the melody & chords into a score and follows it. A **keep-original slider** (0–1) controls how much of the original harmony survives — exact cover, loose reharmonization, or free remix
 - **Retakes (remixes)** — keep the first N seconds of a song and rewrite the rest from there
 - **Live progress** — watch the plan/score/music stages and the audio windows arrive in real time
