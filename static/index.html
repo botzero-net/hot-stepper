@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hot Stepper — Jukebox</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>">
+</head>
+<body>
+<div id="neon-bg"></div>
+
+<header class="jukebox-header">
+  <div class="arch">
+    <div class="arch-lights" id="arch-lights"></div>
+    <h1 class="marquee"><span class="hot">HOT</span> <span class="stepper">STEPPER</span></h1>
+    <div class="subtitle">★ tabletop jukebox · powered by ACE Music V1 Flash ★</div>
+  </div>
+  <div class="service-status" id="service-status" title="acemusic service status">
+    <span class="dot"></span><span class="label">checking…</span>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="create">🎙 Create</button>
+  <button class="tab" data-tab="library">💿 Library</button>
+  <button class="tab" data-tab="nowplaying">🎧 Now Playing</button>
+</nav>
+
+<main>
+  <!-- ============ CREATE TAB ============ -->
+  <section id="tab-create" class="tab-panel active">
+    <div class="panel-grid">
+      <div class="panel main-controls chrome-panel">
+        <h2>Song Request Slip</h2>
+
+        <label class="field">
+          <span>Describe your song</span>
+          <textarea id="caption" rows="3" placeholder="Upbeat swing jazz, brass band, sultry female vocal, 128 BPM"></textarea>
+        </label>
+
+        <div class="row">
+          <label class="field grow">
+            <span>Lyrics <small>(empty = instrumental)</small></span>
+            <textarea id="lyrics" rows="8" placeholder="[Verse]&#10;…&#10;&#10;[Chorus]&#10;…"></textarea>
+          </label>
+        </div>
+
+        <div class="row wrap">
+          <label class="field">
+            <span>Duration (sec)</span>
+            <input id="duration" type="number" min="1" max="600" placeholder="auto">
+          </label>
+          <label class="field">
+            <span>Seed</span>
+            <input id="seed" type="number" placeholder="random">
+          </label>
+          <label class="field">
+            <span>BPM</span>
+            <input id="bpm" type="number" placeholder="auto">
+          </label>
+          <label class="field">
+            <span>Key</span>
+            <input id="keyscale" type="text" placeholder="auto" size="7">
+          </label>
+          <label class="field">
+            <span>Beats/bar</span>
+            <input id="timesignature" type="number" min="1" max="12" placeholder="auto">
+          </label>
+        </div>
+
+        <div class="row wrap toggles">
+          <label class="toggle"><input id="opt-abc" type="checkbox"><span>Write score (ABC)</span></label>
+          <label class="toggle"><input id="opt-instrumental" type="checkbox"><span>Instrumental</span></label>
+        </div>
+
+        <details class="advanced">
+          <summary>Studio knobs ⚙</summary>
+          <div class="row wrap">
+            <label class="field"><span>Temperature</span><input id="temperature" type="number" step="0.05" min="0" max="2" placeholder="default"></label>
+            <label class="field"><span>Top-k</span><input id="top_k" type="number" placeholder="default"></label>
+            <label class="field"><span>Top-p</span><input id="top_p" type="number" step="0.05" min="0" max="1" placeholder="default"></label>
+            <label class="field"><span>Batch size</span><input id="batch" type="number" min="1" max="8" value="1"></label>
+          </div>
+        </details>
+
+        <div class="big-buttons">
+          <button id="btn-generate" class="big-btn generate">▶ DROP THE NEEDLE</button>
+        </div>
+      </div>
+
+      <div class="panel side-controls">
+        <div class="chrome-panel">
+          <h2>Cover a Song</h2>
+          <p class="hint">Pick a library song — the machine transcribes its score and re-cut it in any style.</p>
+          <select id="cover-source" size="5"></select>
+          <button id="btn-cover" class="big-btn cover-btn">🎷 PRESS A COVER</button>
+          <div id="sheetstatus" class="hint"></div>
+        </div>
+
+        <div class="chrome-panel">
+          <h2>Upload &amp; Cover</h2>
+          <input type="file" id="upload-file" accept="audio/*">
+          <button id="btn-upload-cover" class="big-btn upload-btn">📀 UPLOAD → COVER</button>
+        </div>
+
+        <div class="chrome-panel">
+          <h2>Style presets</h2>
+          <div id="presets" class="presets"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="active-jobs" class="jobs"></div>
+  </section>
+
+  <!-- ============ LIBRARY TAB ============ -->
+  <section id="tab-library" class="tab-panel">
+    <div class="library-bar">
+      <input id="search" type="search" placeholder="🔍 search the stacks…">
+      <select id="sort">
+        <option value="newest">newest first</option>
+        <option value="oldest">oldest first</option>
+        <option value="liked">liked first</option>
+      </select>
+      <button id="btn-refresh" class="small-btn">↻ refresh</button>
+    </div>
+    <div id="library-grid" class="library-grid"></div>
+  </section>
+
+  <!-- ============ NOW PLAYING TAB ============ -->
+  <section id="tab-nowplaying" class="tab-panel">
+    <div class="now-playing chrome-panel">
+      <div class="turntable">
+        <div class="platter" id="platter">
+          <div class="vinyl"><div class="label-ring" id="vinyl-label">♪</div></div>
+        </div>
+        <div class="tonearm" id="tonearm"></div>
+      </div>
+      <div class="np-info">
+        <h2 id="np-title">Nothing on the platter</h2>
+        <div id="np-meta" class="hint"></div>
+        <div class="progress"><div id="np-progress" class="progress-fill"></div></div>
+        <div class="np-time"><span id="np-cur">0:00</span> / <span id="np-total">0:00</span></div>
+        <div class="np-buttons">
+          <button id="np-playpause" class="ctl-btn">▶</button>
+          <button id="np-like" class="ctl-btn">❤</button>
+          <button id="np-download" class="ctl-btn">⬇ mp3</button>
+          <button id="np-retake" class="ctl-btn" title="keep the opening, rewrite the rest">✂ retake…</button>
+          <button id="np-cover" class="ctl-btn" title="cover this song in a new style">🎷 cover</button>
+        </div>
+        <details id="np-lyrics-box"><summary>Lyrics</summary><pre id="np-lyrics"></pre></details>
+      </div>
+    </div>
+    <audio id="player" preload="none"></audio>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>Hot Stepper · open source Suno clone · <a href="https://github.com/botzero-net/hot-stepper">github</a></span>
+</footer>
+
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>
