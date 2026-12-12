@@ -163,14 +163,13 @@ def _transcribe_lyrics_sync(audio_bytes: bytes) -> str:
     from faster_whisper import WhisperModel
 
     if _whisper_model is None:
+        # ctranslate2 speaks CUDA on its own — torch is not needed as a probe
         try:
-            import torch
-            on_cuda = torch.cuda.is_available()
-        except ImportError:
-            on_cuda = False
-        device = "cuda" if on_cuda else "cpu"
-        compute = "int8_float16" if on_cuda else "int8"
-        _whisper_model = WhisperModel("small", device=device, compute_type=compute)
+            _whisper_model = WhisperModel("small", device="cuda", compute_type="int8_float16")
+            print("[jukebox] whisper on cuda")
+        except Exception as exc:
+            print(f"[jukebox] whisper cuda unavailable ({exc}), using cpu")
+            _whisper_model = WhisperModel("small", device="cpu", compute_type="int8")
 
     segments, _info = _whisper_model.transcribe(
         io.BytesIO(audio_bytes),
