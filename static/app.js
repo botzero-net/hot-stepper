@@ -60,29 +60,130 @@ async function checkService() {
 checkService();
 setInterval(checkService, 15000);
 
-/* ================= presets ================= */
+/* ================= presets — slot machine reel ================= */
 const PRESETS = [
   { name: "🎷 Swing Jazz", caption: "Upbeat swing jazz, brass band, walking bass, sultry female vocal, 128 BPM" },
   { name: "🎸 Rockabilly", caption: "Rockabilly, slap upright bass, twangy electric guitar, energetic male vocal, 170 BPM" },
   { name: "🎹 Doo-Wop", caption: "1950s doo-wop, vocal harmony group, finger snaps, slow romantic, 72 BPM" },
-  { name: "🎺 Soul", caption: "Classic Motown soul, horn section, tambourine, powerful female lead vocal, 112 BPM" },
-  { name: "🤠 Country", caption: "Classic country western, pedal steel guitar, fiddle, heartfelt male vocal, 96 BPM" },
+  { name: "🎺 Motown Soul", caption: "Classic Motown soul, horn section, tambourine, powerful female lead vocal, 112 BPM" },
+  { name: "🤠 Honky Tonk", caption: "Classic country western, pedal steel guitar, fiddle, heartfelt male vocal, 96 BPM" },
   { name: "🌊 Surf Rock", caption: "1960s surf rock instrumental, reverb-drenched guitar, driving drums, 150 BPM" },
-  { name: "🎤 Blues", caption: "Chicago electric blues, harmonica, shuffle groove, gritty male vocal, 90 BPM" },
+  { name: "🎤 Chicago Blues", caption: "Chicago electric blues, harmonica, shuffle groove, gritty male vocal, 90 BPM" },
   { name: "💃 Disco", caption: "1970s disco, four-on-the-floor, string section, falsetto vocal, 118 BPM" },
   { name: "🛸 Synthwave", caption: "Synthwave, retro analog synths, gated reverb drums, neon night drive mood, 100 BPM" },
-  { name: "🎻 Bluegrass", caption: "Bluegrass, fast banjo and mandolin, high lonesome vocal harmony, 140 BPM" },
+  { name: "🪕 Bluegrass", caption: "Bluegrass, fast banjo and mandolin, high lonesome vocal harmony, 140 BPM" },
+  { name: "⚡ Big Beat Rave", caption: "1990s big beat electronica, aggressive breakbeats, distorted acid synths, shouted punk-energy vocals, stadium rave intensity, 130 BPM" },
+  { name: "🔩 Industrial Rock", caption: "Industrial rock, harsh mechanical drums, distorted grinding synths, anguished whisper-to-scream male vocal, dark and cinematic, 92 BPM" },
+  { name: "🤠 Arena Country", caption: "1990s arena country, fiddle and steel guitar over a rock band, anthemic singalong chorus, warm twangy male vocal, line-dance groove, 120 BPM" },
+  { name: "👑 Glam Rock", caption: "1970s glam rock, stomping beat, crunchy guitar riffs, theatrical androgynous vocal, hand claps, 110 BPM" },
+  { name: "🚂 Boom-Chicka Outlaw", caption: "Sparse outlaw country, boom-chicka train rhythm, deep baritone spoken-sung vocal, acoustic guitar, 105 BPM" },
+  { name: "🦢 Baroque Pop", caption: "1960s baroque pop, harpsichord, string quartet, layered vocal harmonies, whimsical and sunny, 120 BPM" },
+  { name: "🚀 Operatic Rock", caption: "Epic operatic rock, multi-part vocal harmonies, piano-driven, dramatic dynamic shifts from ballad to hard rock, 116 BPM" },
+  { name: "🕺 Funk", caption: "Tight funk, chicken-scratch guitar, punchy horns, slap bass, falsetto ad-libs, impossible-not-to-dance groove, 108 BPM" },
+  { name: "🌴 Reggae", caption: "Roots reggae, offbeat guitar skank, deep round bassline, laid-back soulful vocal, one-drop drums, 76 BPM" },
+  { name: "🤖 Krautrock Electro", caption: "Vintage krautrock electronica, hypnotic sequenced synths, robotic vocoder vocals, motorik rhythm, 120 BPM" },
+  { name: "🎛 French House", caption: "French house, filtered disco samples, sidechained pumping bass, vocoder hooks, euphoric and polished, 122 BPM" },
+  { name: "🎭 Art Pop", caption: "Experimental art pop, unconventional song structure, ethereal Icelandic-style female vocal, glitchy electronic textures, 95 BPM" },
+  { name: "🌧 Grunge", caption: "Seattle grunge, quiet-loud-quiet dynamics, sludgy distorted guitars, raw rasping male vocal, angsty, 108 BPM" },
+  { name: "⚔ Thrash Metal", caption: "Thrash metal, lightning-fast palm-muted riffs, double kick drums, aggressive barked vocals, technical guitar solo, 160 BPM" },
+  { name: "🧊 Coldwave Synthpop", caption: "1980s synthpop, cold analog synths, emotional baritone croon, drum machine, melancholic but danceable, 110 BPM" },
+  { name: "🕶 G-Funk", caption: "West coast g-funk, whining portamento synth lead, deep rolling bass, laid-back drawled rap verses, sung hook, 96 BPM" },
+  { name: "🗽 Boom Bap", caption: "East coast boom bap hip hop, dusty jazz samples, hard knocking drums, virtuosic rapid-fire rap verses, 92 BPM" },
+  { name: "🌹 Torch Song", caption: "Smoky jazz torch ballad, brushed drums, upright bass, heartbroken female vocal dripping with melancholy, late night club, 66 BPM" },
+  { name: "🎙 Crooner Swing", caption: "Big band swing, lush horn arrangements, smooth velvet crooner vocal, finger-snapping cool, 118 BPM" },
+  { name: "✊ Soul Power", caption: "Gospel-fired soul, church organ, horn stabs, impassioned female vocal with melismatic runs, call-and-response choir, 104 BPM" },
+  { name: "🌈 Psychedelic Rock", caption: "1960s psychedelic rock, swirling backwards guitars, fuzz bass, dreamy trippy vocals, tape effects, 100 BPM" },
+  { name: "🎈 Sunshine Pop", caption: "Sunshine pop, layered harmony vocals, orchestral flourishes, warm bass, eternally optimistic, 116 BPM" },
+  { name: "🏜 Desert Rock", caption: "Desert rock, hypnotic fuzz riffs, tribal drumming, languid smoky vocals, psychedelic spaciness, 96 BPM" },
+  { name: "📻 Soft Rock 70s", caption: "1970s soft rock, jangly acoustic-electric guitars, harmony-rich choruses, bittersweet California mood, 108 BPM" },
+  { name: "⚓ Sea Shanty", caption: "Rousing sea shanty, stomps and claps, accordion, gravelly sailor chorus in unison, a capella verses, 120 BPM" },
+  { name: "🏙 Lo-fi House", caption: "Lo-fi house, muffled filtered chords, crackly vinyl texture, dreamy chopped vocal samples, hazy 3am warehouse feel, 120 BPM" },
+  { name: "👽 Trip Hop", caption: "Trip hop, dusty downtempo break, cinematic strings, haunting female vocal, noir atmosphere, 82 BPM" },
+  { name: "🔥 Drum and Bass", caption: "Liquid drum and bass, rolling fast breakbeats, warm sub bass, ethereal female vocal floating on top, 174 BPM" },
+  { name: "🎪 Dark Cabaret", caption: "Dark cabaret, theatrical piano, dramatic vaudeville female vocal with venom and wit, oompah undertow, 130 BPM" },
+  { name: "🦅 Outlaw Folk", caption: "Stark Appalachian folk, fingerpicked acoustic, world-weary storytelling male vocal, fiddle drones, murder ballad mood, 90 BPM" },
+  { name: "💎 Sophisti-pop", caption: "1980s sophisti-pop, glossy jazz-inflected chords, silky saxophone, smooth romantic male vocal, champagne production, 104 BPM" },
+  { name: "🌋 Post-Rock", caption: "Post-rock instrumental, tremolo guitars building slowly, crescendo to cathartic wall of sound, no vocals, 130 BPM" },
+  { name: "🎄 Spector Wall", caption: "Wall-of-sound girl-group pop, huge reverbed orchestral arrangement, castanet percussion, yearning female lead, 120 BPM" },
 ];
-PRESETS.forEach((p) => {
-  const chip = document.createElement("button");
-  chip.className = "preset-chip";
-  chip.textContent = p.name;
-  chip.addEventListener("click", () => {
-    $("caption").value = p.caption;
-    toast(`${p.name} loaded into the request slip`);
-  });
-  $("presets").appendChild(chip);
+
+const ITEM_H = 44; // px, must match CSS .reel-item height
+const reel = $("reel");
+
+PRESETS.forEach((p, i) => {
+  const item = document.createElement("div");
+  item.className = "reel-item";
+  item.textContent = p.name;
+  item.dataset.index = i;
+  item.addEventListener("click", () => scrollReelTo(i, true));
+  reel.appendChild(item);
 });
+// padding so first/last items can reach center
+reel.prepend(Object.assign(document.createElement("div"), { className: "reel-pad" }));
+reel.appendChild(Object.assign(document.createElement("div"), { className: "reel-pad" }));
+
+function scrollReelTo(i, smooth = true) {
+  reel.scrollTo({ top: i * ITEM_H, behavior: smooth ? "smooth" : "instant" });
+}
+
+function currentReelIndex() {
+  return Math.max(0, Math.min(PRESETS.length - 1, Math.round(reel.scrollTop / ITEM_H)));
+}
+
+function applyReelTilt() {
+  const center = reel.scrollTop + reel.clientHeight / 2;
+  reel.querySelectorAll(".reel-item").forEach((el) => {
+    const itemCenter = el.offsetTop + ITEM_H / 2;
+    const dist = (itemCenter - center) / ITEM_H; // in item units
+    const clamped = Math.max(-3, Math.min(3, dist));
+    el.style.transform = `rotateX(${clamped * -22}deg) scale(${1 - Math.min(0.35, Math.abs(clamped) * 0.1)})`;
+    el.style.opacity = String(1 - Math.min(0.75, Math.abs(clamped) * 0.3));
+  });
+}
+
+let reelTimer;
+function settleReel() {
+  const i = currentReelIndex();
+  // snap exactly and load the caption
+  if (Math.abs(reel.scrollTop - i * ITEM_H) > 1) reel.scrollTop = i * ITEM_H;
+  reel.querySelectorAll(".reel-item").forEach((el) => el.classList.toggle("selected", Number(el.dataset.index) === i));
+  const p = PRESETS[i];
+  if (p && $("caption").value !== p.caption) {
+    $("caption").value = p.caption;
+    toast(`${p.name} on the slip`);
+  }
+}
+
+reel.addEventListener("scroll", () => {
+  applyReelTilt();
+  clearTimeout(reelTimer);
+  reelTimer = setTimeout(settleReel, 140);
+}, { passive: true });
+
+// ratcheted wheel scrolling: one notch = one item, accumulates partial notches
+let wheelAcc = 0;
+reel.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  wheelAcc += e.deltaY;
+  const step = 40; // px of wheel delta per item
+  const items = Math.trunc(wheelAcc / step);
+  if (items !== 0) {
+    wheelAcc -= items * step;
+    const target = Math.max(0, Math.min(PRESETS.length - 1, currentReelIndex() + items));
+    scrollReelTo(target);
+  }
+}, { passive: false });
+
+$("btn-spin").addEventListener("click", () => {
+  const spins = 12 + Math.floor(Math.random() * PRESETS.length);
+  const target = (currentReelIndex() + spins) % PRESETS.length;
+  scrollReelTo(target, true);
+});
+
+// start on the first item
+scrollReelTo(0, false);
+applyReelTilt();
+reel.querySelectorAll(".reel-item")[0]?.classList.add("selected");
 
 /* ================= generation ================= */
 function gatherOptions() {
