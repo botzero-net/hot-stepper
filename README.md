@@ -13,7 +13,7 @@ A classic jukebox-themed, local-first **Suno clone** powered by [ACE Music V1 Fl
 
 - **Song creation** — describe style, instruments, mood, voice & tempo; write your own lyrics with `[Verse]`/`[Chorus]` tags or go instrumental
 - **Studio controls** — duration, seed, BPM, key, time signature, batch generation, temperature/top-k/top-p sampling
-- **Covers** — re-cut any library song (or an uploaded audio file) in a completely new style: the machine transcribes the melody & chords into a score and follows it
+- **Covers** — upload any song and re-cut it in a completely new style: the machine transcribes the melody & chords into a score and follows it. A **keep-original slider** (0–1) controls how much of the original harmony survives — exact cover, loose reharmonization, or free remix
 - **Retakes (remixes)** — keep the first N seconds of a song and rewrite the rest from there
 - **Live progress** — watch the plan/score/music stages and the audio windows arrive in real time
 - **Library** — search, sort, like, play and download your records (mp3/flac/wav, loudness-matched)

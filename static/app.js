@@ -197,7 +197,6 @@ async function pollJob(id) {
         playBtn.addEventListener("click", () => playSong(id));
         actions.appendChild(playBtn);
         toast("Your song is pressed and ready!");
-        refreshCoverSources();
       }
       setTimeout(() => { jobs.delete(id); card.remove(); }, 60000);
       return;
@@ -214,23 +213,6 @@ async function pollJob(id) {
 }
 
 /* ================= covers ================= */
-async function refreshCoverSources() {
-  try {
-    const data = await api("/api/sessions?sort=newest&offset=0");
-    const sel = $("cover-source");
-    sel.innerHTML = "";
-    (data.sessions || [])
-      .filter((s) => s.status === "complete")
-      .forEach((s) => {
-        const opt = document.createElement("option");
-        opt.value = s.id;
-        opt.textContent = `${s.title || "untitled"} (${fmtTime(s.seconds)})`;
-        sel.appendChild(opt);
-      });
-  } catch { /* service down */ }
-}
-refreshCoverSources();
-
 async function checkSheetSage() {
   try {
     const st = await api("/api/cover");
@@ -260,16 +242,6 @@ async function generateCover(sourceId) {
   ids.forEach((id) => trackJob(id));
   toast("Cover pressing started — transcribing & re-cutting!");
 }
-
-$("btn-cover").addEventListener("click", async () => {
-  const id = $("cover-source").value;
-  if (!id) return toast("Pick a song to cover first", true);
-  try {
-    await generateCover(id);
-  } catch (e) {
-    toast(e.message, true);
-  }
-});
 
 $("btn-upload-cover").addEventListener("click", async () => {
   const file = $("upload-file").files[0];
@@ -335,7 +307,7 @@ $("search").addEventListener("input", () => {
   searchTimer = setTimeout(() => loadLibrary(), 400);
 });
 $("sort").addEventListener("change", () => loadLibrary());
-$("btn-refresh").addEventListener("click", () => { loadLibrary(); refreshCoverSources(); });
+$("btn-refresh").addEventListener("click", () => loadLibrary());
 
 /* ================= player ================= */
 const player = $("player");
