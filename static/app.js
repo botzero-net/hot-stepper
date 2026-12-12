@@ -310,23 +310,26 @@ async function armCoverFile(file) {
   uploadState.id = id;
   uploadState.ready = true;
   $("attached-file").textContent = `🎷 armed: ${file.name} — DROP THE NEEDLE cuts a cover`;
-  // transcribe vocals in the background; fill the box only if it's still empty
-  if (!($("lyrics").value || "").trim() && !$("opt-instrumental").checked) {
-    $("attached-file").textContent = `🎷 armed: ${file.name} — transcribing vocals…`;
-    try {
-      const resp = await api("/jukebox/transcribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source_id: id }),
-      });
-      if (resp.lyrics && resp.lyrics.trim() && !($("lyrics").value || "").trim()) {
-        $("lyrics").value = resp.lyrics.trim();
-        saveCreateForm();
-        toast("Lyrics transcribed into the box — edit them before dropping the needle!");
-      }
-    } catch { /* transcription is best-effort */ }
-    $("attached-file").textContent = `🎷 armed: ${file.name} — DROP THE NEEDLE cuts a cover`;
+  // transcribe vocals in the background and ALWAYS drop them into the lyrics
+  // box — no conditions, no guards. they stay until the user clears them.
+  $("attached-file").textContent = `🎷 armed: ${file.name} — transcribing vocals…`;
+  try {
+    const resp = await api("/jukebox/transcribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source_id: id }),
+    });
+    if (resp.lyrics && resp.lyrics.trim()) {
+      $("lyrics").value = resp.lyrics.trim();
+      saveCreateForm();
+      toast("Lyrics transcribed into the box — they're yours until you clear them!");
+    } else {
+      toast("No vocals found in that track", true);
+    }
+  } catch (e) {
+    toast(`lyric transcription failed: ${e.message}`, true);
   }
+  $("attached-file").textContent = `🎷 armed: ${file.name} — DROP THE NEEDLE cuts a cover`;
 }
 
 $("upload-file").addEventListener("change", () => {
