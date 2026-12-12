@@ -196,16 +196,12 @@ $("btn-generate").addEventListener("click", async () => {
     btn.disabled = true;
     const file = $("upload-file").files[0];
     if (file) {
-      // cover mode: upload, transcribe, generate — all behind the one button
-      toast("Uploading & transcribing — score (and lyrics, if the box is empty) — then the cover spins up…");
-      const uploaded = await api("/api/library/upload", {
-        method: "POST",
-        headers: { "X-Filename": encodeURIComponent(file.name), "Content-Type": file.type || "application/octet-stream" },
-        body: file,
-      });
-      const id = uploaded.id || (uploaded.song && uploaded.song.id);
-      if (!id) throw new Error("upload response missing id");
-      await generateCover(id);
+      // cover mode: the file was already uploaded when it was picked;
+      // wait for that upload if it's still in flight, then generate
+      toast("Transcribing & re-cutting — the cover spins up…");
+      if (uploadState.promise) await uploadState.promise;
+      if (!uploadState.ready || uploadState.file !== file) throw new Error("cover upload failed — re-pick the file");
+      await generateCover(uploadState.id, file.name.replace(/\.[^.]+$/, ""));
       // the file stays armed on purpose: cutting several cover variants of the
       // same source should not mean re-picking it every time
     } else {
@@ -236,14 +232,58 @@ $("btn-trash").addEventListener("click", () => {
   toast("Request slip cleared — fresh sheet.");
 });
 
-/* show the attached file name so it's clear a cover is armed */
+/* upload-once cover flow: picking a file uploads it immediately, transcribes
+ * its vocals in the background and fills the lyrics box (when empty) — all
+ * before the needle drops. The stored upload id is reused on every cover. */
+let uploadState = { file: null, id: null, ready: false, promise: null };
+
 function updateAttachedFile() {
   const file = $("upload-file").files[0];
-  $("attached-file").textContent = file
-    ? `🎷 armed: ${file.name} — DROP THE NEEDLE cuts a cover`
-    : "";
+  if (!file) {
+    $("attached-file").textContent = "";
+    uploadState = { file: null, id: null, ready: false, promise: null };
+  }
 }
-$("upload-file").addEventListener("change", updateAttachedFile);
+
+async function armCoverFile(file) {
+  $("attached-file").textContent = `⏫ uploading ${file.name}…`;
+  const uploaded = await api("/api/library/upload", {
+    method: "POST",
+    headers: { "X-Filename": encodeURIComponent(file.name), "Content-Type": file.type || "application/octet-stream" },
+    body: file,
+  });
+  const id = uploaded.id || (uploaded.song && uploaded.song.id);
+  if (!id) throw new Error("upload response missing id");
+  uploadState.id = id;
+  uploadState.ready = true;
+  $("attached-file").textContent = `🎷 armed: ${file.name} — DROP THE NEEDLE cuts a cover`;
+  // transcribe vocals in the background; fill the box only if it's still empty
+  if (!($("lyrics").value || "").trim() && !$("opt-instrumental").checked) {
+    $("attached-file").textContent = `🎷 armed: ${file.name} — transcribing vocals…`;
+    try {
+      const resp = await api("/jukebox/transcribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source_id: id }),
+      });
+      if (resp.lyrics && resp.lyrics.trim() && !($("lyrics").value || "").trim()) {
+        $("lyrics").value = resp.lyrics.trim();
+        toast("Lyrics transcribed into the box — edit them before dropping the needle!");
+      }
+    } catch { /* transcription is best-effort */ }
+    $("attached-file").textContent = `🎷 armed: ${file.name} — DROP THE NEEDLE cuts a cover`;
+  }
+}
+
+$("upload-file").addEventListener("change", () => {
+  const file = $("upload-file").files[0];
+  if (!file) return updateAttachedFile();
+  uploadState = { file, id: null, ready: false, promise: null };
+  uploadState.promise = armCoverFile(file).catch((e) => {
+    toast(e.message, true);
+    $("attached-file").textContent = "";
+  });
+});
 
 /* ================= job tracking ================= */
 const jobs = new Map();
@@ -337,10 +377,11 @@ function coverKeep() {
   return Number($("cover-keep").value);
 }
 
-async function generateCover(sourceId) {
+async function generateCover(sourceId, sourceName) {
   const opts = gatherOptions();
   opts.source_id = sourceId;
   opts.keep = coverKeep();
+  if (sourceName) opts.source_name = sourceName;
   const resp = await api("/jukebox/cover", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -594,6 +635,7 @@ $("np-cover").addEventListener("click", async () => {
   if (currentSong.options?.lyrics) opts.lyrics = currentSong.options.lyrics;
   if (player.duration) opts.duration = Math.round(player.duration);
   opts.source_id = currentSong.id;
+  opts.source_name = ($("np-title").textContent || "song").trim();
   opts.keep = coverKeep();
   try {
     const resp = await api("/jukebox/cover", {
