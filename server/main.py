@@ -70,11 +70,49 @@ async def examples_proxy() -> Response:
 
 # ---------- high-level jukebox endpoints ----------
 
+import random
+import re
+
+CHORD_RE = re.compile(r'"[^"\n]{1,12}"')
+
+
+def thin_score(abc: str, keep: float, seed: int = 0) -> str:
+    """Thin an ABC score for looser covers.
+
+    Chord symbols ("C", "Am7", …) pin the cover's harmony to the original.
+    Keeping a fraction `keep` of them — deterministically, so a seed gives
+    reproducible results — is a continuous lever between exact cover and
+    free reinterpretation: the melody stays, the accompaniment gets freer.
+    """
+    if keep >= 1.0:
+        return abc
+    rng = random.Random(seed)
+
+    def maybe_drop(match: re.Match) -> str:
+        return match.group(0) if rng.random() < keep else ""
+
+    return CHORD_RE.sub(maybe_drop, abc)
+
+
 @app.post("/jukebox/cover")
 async def make_cover(request: Request) -> JSONResponse:
-    """Chain: fetch a song's score, then start a new song that follows it."""
+    """Chain: fetch a song's score, then start a new song that follows it.
+
+    Extra field `keep` (0..1, default 1): how much of the original harmony to
+    keep. 1 = follow the score exactly, 0 = no score at all (free re-interpretation
+    of caption+lyrics), values in between thin the score's chord symbols.
+    """
     payload = await request.json()
     source_id = payload.pop("source_id")
+    keep = float(payload.pop("keep", 1.0))
+    keep = max(0.0, min(1.0, keep))
+    if keep <= 0.0:
+        # free reinterpretation: same caption/lyrics/duration, no score
+        try:
+            gen = await client.post("/api/sessions", json=payload)
+        except httpx.ConnectError:
+            return JSONResponse({"error": "acemusic service not running"}, status_code=503)
+        return JSONResponse(gen.json(), status_code=gen.status_code)
     try:
         score_resp = await client.post(f"/api/sessions/{source_id}/score")
     except httpx.ConnectError:
@@ -84,7 +122,7 @@ async def make_cover(request: Request) -> JSONResponse:
     abc = score_resp.json().get("abc")
     if not abc:
         return JSONResponse({"error": "source song has no score"}, status_code=400)
-    payload["score"] = abc
+    payload["score"] = thin_score(abc, keep, seed=int(payload.get("seed") or 0))
     try:
         gen = await client.post("/api/sessions", json=payload)
     except httpx.ConnectError:

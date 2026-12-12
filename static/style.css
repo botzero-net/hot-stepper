@@ -334,3 +334,14 @@ textarea:focus, input:focus, select:focus {
 .toast.error { border-color: #ff4444; box-shadow: 0 0 20px rgba(255,68,68,.4); }
 
 input[type=file] { color: #b898a8; font-size: .85rem; width: 100%; }
+
+/* cover-strength slider */
+.slider-field { margin-top: 12px; }
+.slider-field input[type=range] {
+  width: 100%;
+  accent-color: var(--neon-cyan);
+  height: 6px;
+  cursor: pointer;
+}
+.slider-ends { display: flex; justify-content: space-between; color: #88708a; }
+.slider-field b { color: var(--neon-cyan); }

@@ -243,9 +243,14 @@ async function checkSheetSage() {
 }
 checkSheetSage();
 
+function coverKeep() {
+  return Number($("cover-keep").value);
+}
+
 async function generateCover(sourceId) {
   const opts = gatherOptions();
   opts.source_id = sourceId;
+  opts.keep = coverKeep();
   const resp = await api("/jukebox/cover", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -337,13 +342,16 @@ const player = $("player");
 let currentSong = null;
 
 async function playSong(id) {
+  // start playback synchronously inside the click handler — awaiting first
+  // would lose the user-gesture token and the browser would block autoplay
+  player.src = `/api/sessions/${id}/mp3`;
+  const playPromise = player.play();
+  document.querySelector('[data-tab="nowplaying"]').click();
   try {
     const detail = await api(`/api/sessions/${id}`);
     currentSong = { id, ...detail };
-    player.src = `/api/sessions/${id}/mp3`;
-    player.play().catch(() => {});
-    document.querySelector('[data-tab="nowplaying"]').click();
     renderNowPlaying(detail);
+    if (playPromise) playPromise.catch(() => toast("Press \u25b6 to start playback", true));
   } catch (e) {
     toast(e.message, true);
   }
@@ -442,6 +450,7 @@ $("np-cover").addEventListener("click", async () => {
   if (currentSong.options?.lyrics) opts.lyrics = currentSong.options.lyrics;
   if (player.duration) opts.duration = Math.round(player.duration);
   opts.source_id = currentSong.id;
+  opts.keep = coverKeep();
   try {
     const resp = await api("/jukebox/cover", {
       method: "POST",
@@ -452,4 +461,9 @@ $("np-cover").addEventListener("click", async () => {
     document.querySelector('[data-tab="create"]').click();
     toast("Cover pressing started!");
   } catch (e) { toast(e.message, true); }
+});
+
+/* cover-strength slider label */
+$("cover-keep").addEventListener("input", () => {
+  $("keep-label").textContent = `${Math.round(Number($("cover-keep").value) * 100)}%`;
 });
