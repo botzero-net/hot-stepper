@@ -339,7 +339,9 @@ async function loadLibrary(offset = 0, append = false) {
   const sort = $("sort").value;
   try {
     const data = await api(`/api/sessions?q=${q}&sort=${sort}&offset=${offset}`);
-    renderLibrary(data.sessions || [], append);
+    renderLibrary((data.sessions || []).filter(
+      (s) => (s.options?.caption || "").trim() || (s.options?.lyrics || "").trim()
+    ), append);
   } catch (e) {
     toast(e.message, true);
   }
@@ -598,7 +600,12 @@ const RACK_COLS = "ABCDEFGHJKLMNP"; // jukebox strips skip I and O
 async function loadRack() {
   try {
     const data = await api("/api/sessions?sort=newest&offset=0");
-    rackSongs = (data.sessions || []).filter((s) => s.status === "complete" || s.status === "stopped");
+    // uploads have neither caption nor lyrics — they're cover source material,
+    // not creations, and they must not appear as playable records
+    rackSongs = (data.sessions || []).filter(
+      (s) => (s.status === "complete" || s.status === "stopped") &&
+        ((s.options?.caption || "").trim() || (s.options?.lyrics || "").trim())
+    );
     renderRack();
   } catch { /* service down */ }
 }

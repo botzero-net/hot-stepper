@@ -76,22 +76,53 @@ import re
 CHORD_RE = re.compile(r'"[^"\n]{1,12}"')
 
 
+NOTE_RE = re.compile(r"([a-gA-G][\',]?)(\d*)(/?\d*)")
+
+
 def thin_score(abc: str, keep: float, seed: int = 0) -> str:
     """Thin an ABC score for looser covers.
 
-    Chord symbols ("C", "Am7", …) pin the cover's harmony to the original.
-    Keeping a fraction `keep` of them — deterministically, so a seed gives
-    reproducible results — is a continuous lever between exact cover and
-    free reinterpretation: the melody stays, the accompaniment gets freer.
+    Two things pin a cover to the original: the chord symbols ("C", "Am7", …)
+    and the melody notes themselves. Keeping only chord symbols barely loosens
+    the result, because the full melody still drags the cover back onto the
+    original tune. So `keep` scales both: chord annotations survive with
+    probability `keep`, and melody notes survive with probability `keep`
+    (dropped notes become rests of the same length, keeping bar durations
+    intact). Deterministic for a given seed. keep=1 returns the score
+    untouched; keep=0 is handled upstream by using no score at all.
     """
     if keep >= 1.0:
         return abc
     rng = random.Random(seed)
 
-    def maybe_drop(match: re.Match) -> str:
-        return match.group(0) if rng.random() < keep else ""
+    def thin_line(line: str) -> str:
+        # headers, voice markers and comments pass through untouched
+        if re.match(r"^[A-Za-z]:", line) or line.startswith("%"):
+            return line
+        out = []
+        i = 0
+        for match in re.finditer(r'"[^"\n]{0,12}"', line):
+            # notes before this chord symbol
+            out.append(_thin_notes(line[i : match.start()], keep, rng))
+            # the chord symbol itself survives with probability keep
+            out.append(match.group(0) if rng.random() < keep else "")
+            i = match.end()
+        out.append(_thin_notes(line[i:], keep, rng))
+        return "".join(out)
 
-    return CHORD_RE.sub(maybe_drop, abc)
+    return "\n".join(thin_line(line) for line in abc.splitlines())
+
+
+def _thin_notes(segment: str, keep: float, rng: random.Random) -> str:
+    """Replace a fraction (1 - keep) of melody notes with equal-length rests."""
+
+    def maybe_rest(match: re.Match) -> str:
+        if rng.random() < keep:
+            return match.group(0)
+        duration = match.group(2) + match.group(3)
+        return "z" + (duration or "")
+
+    return NOTE_RE.sub(maybe_rest, segment)
 
 
 # ---------- lyrics transcription (whisper) ----------
